@@ -84,7 +84,11 @@ def _resolver_nominatim(nome_lugar: str) -> ResultadoGeocoding | None:
     documentado aqui pra ninguem confundir os dois sentidos depois.
     """
     _esperar_rate_limit()
-    query = urllib.parse.urlencode({"q": nome_lugar, "format": "json", "limit": 1})
+    # accept-language: sem isso o nome atual vem na lingua local ("بابل, ...,
+    # العراق" pra Babilonia), e e' esse texto que o painel do app mostra.
+    query = urllib.parse.urlencode(
+        {"q": nome_lugar, "format": "json", "limit": 1, "accept-language": "pt-BR,pt,en"}
+    )
     req = urllib.request.Request(f"{_URL}?{query}", headers={"User-Agent": _USER_AGENT})
     try:
         with urllib.request.urlopen(req, timeout=10) as resp:

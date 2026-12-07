@@ -1,5 +1,5 @@
 """Correlaciona candidatos que provavelmente descrevem o MESMO acontecimento,
-possivelmente extraídos de LIVROS DIFERENTES — o que o CLAUDE.md já previa na
+possivelmente extraídos de LIVROS DIFERENTES — o que o ARQUITETURA.md já previa na
 seção "Validação por consenso" e nunca tinha sido construído: não guardar "a
 verdade" e sim asserções de fontes, calcular corroboração quando fontes
 independentes concordam, e mostrar a divergência quando elas discordam em vez

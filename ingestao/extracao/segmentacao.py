@@ -30,6 +30,13 @@ _ABREVIACOES = (
     "etc.",
 )
 
+# So' no inicio de palavra: protegendo por substring simples, "ca." casava com
+# o fim de "África." / "república." e emendava duas frases numa so'.
+_RE_ABREVIACOES = re.compile(
+    "|".join(r"(?<!\w)" + re.escape(a) for a in sorted(_ABREVIACOES, key=len, reverse=True)),
+    re.IGNORECASE,
+)
+
 _MARCADOR = "\x00"  # sentinela que nao aparece em texto normal
 
 
@@ -49,9 +56,7 @@ def segmentar_frases(texto: str) -> list[Frase]:
     Os offsets sao o que permite casar cada entidade (que vem com span
     absoluto do GLiNER) com a frase a que pertence.
     """
-    protegido = texto
-    for abrev in _ABREVIACOES:
-        protegido = protegido.replace(abrev, abrev.replace(".", _MARCADOR))
+    protegido = _RE_ABREVIACOES.sub(lambda m: m.group(0).replace(".", _MARCADOR), texto)
 
     if len(protegido) != len(texto):
         # A protecao precisa preservar o comprimento, senao os offsets mentem.

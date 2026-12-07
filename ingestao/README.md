@@ -1,12 +1,14 @@
-# ingestao — passos 1, 6 e 7 do IA.md
+# ingestao — pipeline do IA.md (livro → candidatos → revisão → mapa)
 
-Spike do pipeline: **texto em português → entidades tipadas com span →
-`EventoCandidato`**, agora com data normalizada (`data_inicio`/`data_fim`/
-`incerteza_data`) e resumo por template — sem LLM generativo e sem geocoding
-(ainda stub, passo 5).
+Pipeline de extração: **PDF em português → entidades tipadas com span →
+`EventoCandidato`**, com data normalizada (`data_inicio`/`data_fim`/
+`incerteza_data`) e resumo por template — sem LLM generativo. Depois vêm a
+revisão humana (`revisar.py`), a correlação entre fontes (`correlacionar.py`)
+e a publicação (`publicar.py`), que geocodifica os aprovados (passo 5).
 
-Nada aqui escreve no mapa. A saída é uma lista de *candidatos pendentes de
-revisão humana*, por construção (ver "Decisões" abaixo).
+A extração não escreve no mapa: a saída é uma lista de *candidatos pendentes
+de revisão humana*, por construção (ver "Decisões" abaixo). Só `publicar.py`
+grava em `src/data/events.json`, e só o que um humano aprovou.
 
 ## Rodar
 
@@ -20,11 +22,17 @@ python3.12 -m venv .venv
 ./.venv/bin/python calibrar.py        # diagnóstico de limiar vs rótulo
 ./.venv/bin/python sondar_api.py      # verifica o formato de saída do GLiNER
 
-./.venv/bin/python -m unittest testes             # rápido, sem modelo
-COM_MODELO=1 ./.venv/bin/python -m unittest testes  # inclui integração
+./.venv/bin/python -m unittest testes             # rápido, sem modelo e sem rede
+COM_MODELO=1 ./.venv/bin/python -m unittest testes  # inclui integração com o GLiNER
+COM_REDE=1 ./.venv/bin/python -m unittest testes    # inclui geocoding real (Nominatim)
 
-./.venv/bin/python ingerir_pdf.py amostras/livro.pdf --paginas 5   # PDF real
+./.venv/bin/python ingerir_pdf.py amostras/livro.pdf --paginas 5   # PDF real, só mede
+./.venv/bin/python ingerir_pdf.py amostras/livro.pdf --saida amostras/saida_livro.json  # gera o JSON que revisar.py/publicar.py leem
 ```
+
+No Windows, troque `./.venv/bin/python` por `.venv\Scripts\python.exe`.
+`ingerir_pdf.py` não sobrescreve um `--saida` que já existe (ele guarda a
+revisão, a correlação e o cache de geocoding); use `--forcar` para regerar.
 
 Primeira execução baixa `urchade/gliner_multi-v2.1` (**1,16 GB**, licença
 Apache-2.0) para o cache do HuggingFace. O venv ocupa ~940 MB.
@@ -107,8 +115,9 @@ cobrir só cinco formatos de data. Formatos reconhecidos: dia+mês+ano
 em romano ou arábico (`"seculo"`), e qualquer um dos anteriores com marcador
 de aproximação ("por volta de", "cerca de") na frase ao redor → `"aproximada"`.
 Anos a.C. usam numeração astronomica ISO 8601 (ano 1 a.C. = astronômico `0`;
-"2560 a.C." = `"-2559-01-01"`), o que preserva ordem cronológica em
-comparação direta de string.
+"2560 a.C." = `"-2559-01-01"`), o que preserva a ordem cronológica quando o
+ano é comparado como número — não como string: em ordem de texto `"-2998"`
+vem antes de `"-0499"`, o oposto da cronologia (ver `extracao/correlacao.py`).
 
 `extracao/resumo.py` gera o campo `resumo` por slot-filling puro a partir dos
 campos já extraídos (`titulo`, `categoria`, `local_nome_epoca`, `data_inicio`,
@@ -121,7 +130,8 @@ Ambos os módulos são chamados automaticamente no fim de
 
 **Verificado por execução** (Python instalado depois, venv criado, `pip
 install -r requirements.txt`, `COM_MODELO=1 python -m unittest testes` — 35/35
-testes, incluindo os dois de integração que baixam o modelo de verdade — e
+testes na época, incluindo os dois de integração que baixam o modelo de
+verdade; hoje a suíte tem 79, 4 deles atrás de `COM_MODELO`/`COM_REDE` — e
 `python spike_passo1.py` contra o parágrafo de teste):
 
 | Campo                     | Resultado |
@@ -173,7 +183,8 @@ cosmético, não corrompe proveniência nem factualidade.
 - `EventoCandidato` é um tipo **distinto** de `HistoricalEvent`
   (`src/types/Event.ts`). Um candidato só vira evento no mapa depois de
   aprovação humana; tipos separados impedem vazamento por descuido.
-- O stub de geocoding devolve `None` em vez de chutar coordenada. Um lat/lng
+- O geocoding devolve `None` (e o candidato não é publicado) em vez de chutar
+  coordenada quando não acha o lugar com confiança suficiente. Um lat/lng
   inventado é pior que nenhum: entraria no banco parecendo dado e cravaria um
   ponto errado no globo.
 - O texto verbatim fica em `Proveniencia.trecho` para rastreabilidade interna
@@ -189,7 +200,7 @@ resposta é salva de volta no mesmo arquivo na hora, não só no fim — fechar 
 terminal no meio não perde o que já foi decidido.
 
 ```bash
-./.venv/Scripts/python.exe revisar.py amostras/saida_historia_antiga.json --so-completos
+./.venv/bin/python revisar.py amostras/saida_historia_antiga.json --so-completos
 ```
 
 **Isso não grava no mapa.** Só muda `status` para `"aprovado"`/`"rejeitado"`
@@ -205,7 +216,7 @@ caminho mais simples que prova o loop completo (livro → extração → revisã
 → mapa) sem construir backend/banco ainda.
 
 ```bash
-./.venv/Scripts/python.exe publicar.py amostras/saida_historia_antiga.json amostras/saida_historia_moderna.json
+./.venv/bin/python publicar.py amostras/saida_historia_antiga.json amostras/saida_historia_moderna.json
 ```
 
 Só publica um aprovado se tiver todos os campos obrigatórios E o Nominatim
@@ -263,7 +274,7 @@ de fontes diferentes que parecem descrever o mesmo evento (título/local/data
 os dois (`grupo_correlacao`) se um humano confirmar:
 
 ```bash
-./.venv/Scripts/python.exe correlacionar.py amostras/saida_historia_antiga.json amostras/saida_historia_moderna.json
+./.venv/bin/python correlacionar.py amostras/saida_historia_antiga.json amostras/saida_historia_moderna.json
 ```
 
 `publicar.py` funde cada grupo confirmado num evento só — corroborado por N

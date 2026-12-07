@@ -34,7 +34,7 @@ class Proveniencia:
 
     `trecho` e' o texto verbatim da fonte. E' guardado para rastreabilidade
     interna e NUNCA deve ser exibido ao usuario final (direito autoral — ver
-    CLAUDE.md). O que vai pra tela e' o resumo gerado por template.
+    ARQUITETURA.md). O que vai pra tela e' o resumo gerado por template.
     """
 
     fonte_id: str
@@ -103,7 +103,8 @@ class EventoCandidato:
     datas_brutas: list[CampoExtraido] = field(default_factory=list)
 
     # Preenchidos por etapas posteriores do pipeline (IA.md passos 5, 6 e 7).
-    # lat/lng ficam None no passo 1 — geocoding e' stub por decisao explicita.
+    # lat/lng ficam None na extracao — so' `publicar.py` geocodifica, e so' o
+    # que um humano aprovou em `revisar.py`.
     lat: float | None = None
     lng: float | None = None
     geocoding_fonte: str | None = None

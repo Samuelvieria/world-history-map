@@ -7,17 +7,14 @@ ou pular. Grava a decisao de volta no MESMO arquivo a cada resposta, nao so'
 no final — interromper no meio (Ctrl+C, fechar o terminal) nao perde nada do
 que ja' foi decidido.
 
-NAO grava no mapa. Isso e' proposital, por duas razoes:
-  1. Aprovar aqui so' muda `status` para "aprovado" — vira'/HistoricalEvent
-     e' um passo separado (fase 1 do CLAUDE.md, com backend), pra manter a
-     separacao de tipos que `modelo.py` documenta.
-  2. Mesmo aprovado, um candidato sem lat/lng (geocoding, passo 5, ainda
-     stub) nao tem onde aparecer no globo — fica sinalizado explicitamente
-     no resumo final, nao escondido.
+NAO grava no mapa. Isso e' proposital: aprovar aqui so' muda `status` para
+"aprovado". Virar HistoricalEvent e' um passo separado — `publicar.py`
+geocodifica os aprovados (passo 5) e grava em src/data/events.json —, pra
+manter a separacao de tipos que `modelo.py` documenta.
 
 Uso:
-    ./.venv/Scripts/python.exe revisar.py amostras/saida_historia_antiga.json
-    ./.venv/Scripts/python.exe revisar.py amostras/saida_historia_antiga.json --so-completos
+    ./.venv/bin/python revisar.py amostras/saida_historia_antiga.json
+    ./.venv/bin/python revisar.py amostras/saida_historia_antiga.json --so-completos
 """
 
 from __future__ import annotations
@@ -144,8 +141,8 @@ def main() -> None:
     print(f"Fim da fila. aprovados={aprovados} rejeitados={rejeitados} pendentes={ainda_pendentes}")
     if sem_coordenada:
         print(
-            f"ATENCAO: {sem_coordenada} aprovado(s) sem lat/lng — geocoding (passo 5) "
-            "ainda e' stub, esses candidatos nao tem onde aparecer no globo ainda."
+            f"{sem_coordenada} aprovado(s) ainda sem lat/lng — rode publicar.py para "
+            "geocodificar (passo 5) e publicar no globo."
         )
 
 
