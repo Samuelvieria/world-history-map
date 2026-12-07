@@ -141,9 +141,11 @@ textura fixa anterior). Nível 8 é o teto desta camada — o 9 responde HTTP 40
 
 ### Navegação hierárquica (drill-down)
 
-Mundo → continente → país → estado, sempre no globo (zoom animado + breadcrumb),
-com fronteiras do Natural Earth. Cada nível filtra por importância mínima
-(5 / 4 / 3 / 1) e recorta geograficamente por ponto-em-polígono.
+Mundo → país → estado, sempre no globo (zoom animado + breadcrumb), com
+fronteiras do Natural Earth. Cada nível filtra por importância mínima
+(5 / 3 / 1) e recorta geograficamente por ponto-em-polígono. (O desenho
+original tinha um nível "continente" entre mundo e país, com piso 4; ele saiu
+da navegação — no mundo, a cor do país só indica o continente.)
 
 Duas decisões que valem manter:
 
