@@ -14,7 +14,6 @@ import { aplicarOffsetColisoes, type PositionedEvent } from './utils/geo';
 import {
   altitudePara,
   enquadrar,
-
   pontoNaRegiao,
   type Feicao,
 } from './utils/geojson';
@@ -317,6 +316,13 @@ function App() {
       const passo = await construirPassoPais(paisDoEvento);
       setTrilha((atual) => [atual[0], passo]);
       registrarAltitudeDeEntrada(passo.recorte);
+    } else if (passoAtual.nivel === 'estado') {
+      // Mesmo pais, outro estado: sobe pro pais. Sem isso o recorte do estado
+      // aberto escondia o proprio evento buscado (painel aberto, marcador
+      // filtrado fora do mapa).
+      const passoPais = trilha[trilha.length - 2];
+      setTrilha((atual) => atual.slice(0, -1));
+      registrarAltitudeDeEntrada(passoPais.recorte);
     }
   }
 

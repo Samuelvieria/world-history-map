@@ -82,9 +82,9 @@ export function rotuloDeRegiao(passo: PassoNavegacao): string {
 /**
  * Cor por continente, usada no nivel mundo.
  *
- * No mundo os poligonos desenhados sao de PAISES, mas o clique entra no
- * continente. Pintar cada pais com a cor do seu continente deixa a agrupacao
- * visivel — sem isso o usuario clica num pais esperando entrar nele.
+ * No mundo os poligonos desenhados sao de PAISES e o clique entra no pais.
+ * Pintar cada pais com a cor do seu continente so' da' uma pista de
+ * agrupamento regional — nao existe mais um nivel "continente" no drill-down.
  *
  * Opacidade baixa de proposito (0.1, era 0.28): em 0.28 a cor virava uma
  * mancha de tinta lisa sobre o relevo fotografico da NASA (Globe.tsx),

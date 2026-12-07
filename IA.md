@@ -338,7 +338,7 @@ verificar a alternativa mais fácil.
 **Bug real encontrado e corrigido**: a primeira versão calculava a seção
 pela posição de **início da frase inteira** (`frase.inicio`). Blocos de
 exercício sem pontuação interna (ex. "Atividade Final\nLeia o fragmento a
-seguir...") virsm UMA frase só para `segmentar_frases`, cujo início cai
+seguir...") viram UMA frase só para `segmentar_frases`, cujo início cai
 antes do próprio cabeçalho — o candidato "pirâmides" (pág. 267, o mesmo
 caso `KEMP, 1987` da seção de citação acima) não recebia `secao_titulo`
 nenhum por isso. Corrigido: a seção agora é calculada pela posição do CAMPO

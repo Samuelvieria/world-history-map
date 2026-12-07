@@ -13,10 +13,10 @@ function toPercent(ano: number, min: number, max: number): number {
 }
 
 export default function TimelineSlider({ anoInicio, anoFim, onChange }: TimelineSliderProps) {
-  // null = "Tudo" (escala completa, -10000 a 2026). Selecionar um periodo
+  // null = "Tudo" (escala completa, 10000 a.C. a 2026). Selecionar um periodo
   // troca a escala da barra fina para o intervalo dele — sem isso, a Idade
-  // Contemporanea (237 anos) ocupa ~2% de uma barra que vai de -10000 a
-  // 2026, e arrastar o cabo pra escolher um ano especifico ali fica
+  // Contemporanea (237 anos) ocupa ~2% de uma barra que vai de 10000 a.C.
+  // a 2026, e arrastar o cabo pra escolher um ano especifico ali fica
   // impraticavel. Os botoes resolvem isso: cada periodo ganha a MESMA
   // largura de botao, nao proporcional a duracao.
   const [eraAtiva, setEraAtiva] = useState<Era | null>(null);

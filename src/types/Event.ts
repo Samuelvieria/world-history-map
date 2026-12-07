@@ -11,9 +11,10 @@ export type Categoria =
   | 'descoberta'
   | 'desastre';
 
-// Substitui o modelo 3D genérico da categoria por um mais específico, pra
-// eventos onde vale a pena — ex: as pirâmides ganham formato de pirâmide em
-// vez do prédio genérico de "construção". Ver utils/models3d.ts.
+// Legado: escolhia um modelo 3D mais específico que o da categoria (ex.: as
+// pirâmides ganhavam formato de pirâmide). Os modelos 3D (utils/models3d.ts)
+// foram substituídos pelos ícones 2D de utils/icones.ts, que não leem este
+// campo — ele segue opcional só para não quebrar os dados existentes.
 export type Modelo3D = 'piramide' | 'pessoa' | 'barco';
 
 export interface HistoricalEvent {
