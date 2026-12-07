@@ -4,7 +4,7 @@ EventoCandidato, com data normalizada e resumo por template.
 O que este modulo NAO faz, de proposito:
   - nao gera texto (GLiNER so' marca spans que existem no original; o resumo
     e' slot-filling por template, nunca geracao livre — ver extracao.resumo);
-  - nao resolve coordenada (geocoding e' stub — passo 5);
+  - nao resolve coordenada (passo 5 fica em publicar.py, so' para aprovados);
   - nao decide o que entra no mapa (passo 8, revisao humana).
 
 Agrupamento em eventos: uma frase => um candidato. E' uma heuristica explicita,

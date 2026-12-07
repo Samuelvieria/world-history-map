@@ -1,5 +1,5 @@
 """Ponte barata entre a revisão humana (passo 8) e o globo — não é a Fase 1
-do CLAUDE.md (FastAPI + PostGIS), é o caminho mais simples que prova o loop
+do ARQUITETURA.md (FastAPI + PostGIS), é o caminho mais simples que prova o loop
 completo (livro → extração → revisão → mapa) sem construir backend/banco.
 
 Pega os candidatos com status="aprovado" de um ou mais JSONs de
@@ -63,13 +63,14 @@ CONFIANCA_MINIMA = 0.5
 # cairia aqui — pior perder um acerto raro do que publicar um erro deste tipo.
 TAMANHO_MINIMO_NOME_LUGAR = 4
 
-# Espelha ERAS em src/utils/eras.ts. So' informativo no HistoricalEvent — o
+# Espelha ERAS em src/utils/eras.ts (anos em numeracao astronomica, como as
+# datas: -9999 = 10000 a.C.). So' informativo no HistoricalEvent — o
 # app filtra por ano numerico (data_inicio/data_fim), nao por este campo —
 # mas mantido coerente com o resto do modelo de dados.
 _ERAS = [
-    ("pre_historia", -10000, -3300),
-    ("idade_bronze", -3300, -1200),
-    ("idade_ferro", -1200, 476),
+    ("pre_historia", -9999, -3299),
+    ("idade_bronze", -3299, -1199),
+    ("idade_ferro", -1199, 476),
     ("idade_media", 476, 1453),
     ("idade_moderna", 1453, 1789),
     ("idade_contemporanea", 1789, 2026),
@@ -80,7 +81,9 @@ def _era_do_ano(ano: int) -> str:
     for nome, inicio, fim in _ERAS:
         if inicio <= ano < fim:
             return nome
-    return _ERAS[-1][0]
+    # Fora da tabela: antes da primeira era e' pre-historia (antes caia em
+    # "idade_contemporanea"); depois da ultima, a ultima.
+    return _ERAS[0][0] if ano < _ERAS[0][1] else _ERAS[-1][0]
 
 
 def _ano_de(data_iso: str) -> int:
@@ -117,6 +120,20 @@ def _importancia_por_mencao(titulo: str, todos: list[dict[str, Any]]) -> int:
 
 
 def _id_estavel(candidato: dict[str, Any]) -> str:
+    """fonte + pagina + offset. O offset do span e' contado a partir do inicio
+    da PAGINA, entao so' fonte+offset (formato antigo, `_id_legado`) colidia
+    entre dois eventos de paginas diferentes no mesmo offset — o segundo era
+    dado como "ja' publicado" e sumia sem aviso."""
+    prov = candidato["titulo"]["proveniencia"]
+    pagina = prov.get("pagina")
+    meio = f"p{pagina}_" if pagina is not None else ""
+    bruto = f"{candidato['fonte_id']}_{meio}{prov['span_inicio']}"
+    return "evt_" + re.sub(r"[^a-zA-Z0-9_]+", "-", bruto)
+
+
+def _id_legado(candidato: dict[str, Any]) -> str:
+    """Formato de id usado antes de a pagina entrar no id — so' para reconhecer
+    eventos ja' publicados com ele e nao duplica-los no events.json."""
     bruto = f"{candidato['fonte_id']}_{candidato['titulo']['proveniencia']['span_inicio']}"
     return "evt_" + re.sub(r"[^a-zA-Z0-9_]+", "-", bruto)
 
@@ -134,12 +151,12 @@ def converter_grupo(
     HistoricalEvent. Devolve (evento, motivo); `evento` e' None se nao
     publicar.
 
-    Corroboracao (CLAUDE.md, "Validacao por consenso"): titulo/categoria/local
+    Corroboracao (ARQUITETURA.md, "Validacao por consenso"): titulo/categoria/local
     vem do membro com titulo de maior confianca ("principal"); atores sao a
     UNIAO de todos os membros; a data e' a de maior precisao entre os que tem
     data normalizada. Quando as fontes DIVERGEM em data ou local, isso vira
     texto explicito no resumo em vez de escondido — mostrar a divergencia,
-    nao forcar consenso, e' a regra que o CLAUDE.md ja' pedia.
+    nao forcar consenso, e' a regra que o ARQUITETURA.md ja' pedia.
     """
     principal = max(grupo, key=lambda c: (c["titulo"]["confianca"] if c["titulo"] else -1))
 
@@ -194,7 +211,7 @@ def converter_grupo(
     fontes = sorted({c["fonte_id"] for c in grupo})
     corroborado = len(fontes) > 1
 
-    resumo = principal["resumo"] or _limpar(principal["titulo"]["valor"])
+    resumo = _limpar(principal["resumo"] or principal["titulo"]["valor"])
     if corroborado:
         resumo += f" (corroborado por {len(fontes)} fontes: {', '.join(fontes)}.)"
 
@@ -257,6 +274,7 @@ def main() -> None:
 
     eventos_existentes: list[dict[str, Any]] = json.loads(EVENTS_JSON.read_text(encoding="utf-8"))
     ids_existentes = {e["id"] for e in eventos_existentes}
+    titulo_por_id = {e["id"]: e["titulo"] for e in eventos_existentes}
 
     dados: dict[Path, list[dict[str, Any]]] = {
         caminho: json.loads(caminho.read_text(encoding="utf-8")) for caminho in args.arquivos
@@ -292,7 +310,11 @@ def main() -> None:
             principal = next((c for c in grupo if c["titulo"]), None)
             titulo = principal["titulo"]["valor"] if principal else "(sem titulo)"
             nao_publicados.append((titulo, motivo))
-        elif evento["id"] in ids_existentes:
+        elif evento["id"] in ids_existentes or any(
+            # Publicado antes com o id antigo: so' conta se o titulo tambem
+            # bate — senao e' justamente a colisao que o id novo resolve.
+            titulo_por_id.get(_id_legado(c)) == evento["titulo"] for c in grupo if c["titulo"]
+        ):
             ja_publicados += 1
         else:
             novos.append(evento)

@@ -1,6 +1,6 @@
 """Correlaciona candidatos APROVADOS de fontes (livros) DIFERENTES que
 provavelmente descrevem o MESMO acontecimento histórico — ver
-`extracao/correlacao.py`. Implementa o que o CLAUDE.md já previa na seção
+`extracao/correlacao.py`. Implementa o que o ARQUITETURA.md já previa na seção
 "Validação por consenso" e nunca tinha sido construído: em vez de dois
 marcadores duplicados no mapa para o mesmo evento, um evento corroborado por
 N fontes (ver `publicar.py`, que funde por `grupo_correlacao`).
@@ -36,6 +36,14 @@ def _chave(c: dict[str, Any]) -> str:
     """Identificador estavel de um candidato ANTES de publicar.py existir
     (que so' cria `id` na hora de publicar) — usado so' pra lembrar 'esse
     par ja' foi perguntado e a resposta foi separar', sem perguntar de novo."""
+    # Com a pagina: o offset do span e' relativo a pagina, entao so' fonte+offset
+    # confundia dois candidatos de paginas diferentes (ver _id_estavel em publicar.py).
+    prov = c["titulo"]["proveniencia"]
+    return f"{c['fonte_id']}::p{prov.get('pagina')}::{prov['span_inicio']}"
+
+
+def _chave_legada(c: dict[str, Any]) -> str:
+    """Formato antigo, so' pra respeitar "separar" ja' gravado antes da mudanca."""
     return f"{c['fonte_id']}::{c['titulo']['proveniencia']['span_inicio']}"
 
 
@@ -79,7 +87,8 @@ def main() -> None:
                 # ja' agrupado ou ja' respondido "separar" numa rodada anterior?
                 if ca.get("grupo_correlacao") or cb.get("grupo_correlacao"):
                     continue
-                if _chave(cb) in (ca.get("_correlacoes_rejeitadas") or []):
+                rejeitadas = ca.get("_correlacoes_rejeitadas") or []
+                if _chave(cb) in rejeitadas or _chave_legada(cb) in rejeitadas:
                     continue
 
                 sugeridos += 1

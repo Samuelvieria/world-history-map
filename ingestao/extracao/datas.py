@@ -15,7 +15,7 @@ Formatos reconhecidos (com ou sem sufixo " a.C."/"a.E.C."):
   - decada           ("década de 1980")           -> incerteza "decada"
   - seculo           ("século XV", "século XV a.C.") -> incerteza "seculo"
 
-Nota sobre "mes + ano": o modelo de dados (CLAUDE.md) so' tem cinco niveis de
+Nota sobre "mes + ano": o modelo de dados (ARQUITETURA.md) so' tem cinco niveis de
 incerteza e nao existe um nivel "mes". Rotulamos como "ano" (o nivel mais
 proximo que existe), mas `data_inicio`/`data_fim` guardam o intervalo do MES
 conhecido, nao do ano inteiro — e' informacao real, nao motivo para descartar.
@@ -26,8 +26,10 @@ ao redor ("por volta de", "cerca de", "ca."). Por isso `normalizar` aceita um
 `preencher_datas`, que monta essa janela a partir da proveniencia.
 
 Anos antes de Cristo usam numeracao astronomica (ISO 8601): ano 1 a.C. =
-astronomico 0, ano N a.C. = astronomico -(N-1). Isso preserva ordem
-cronologica em comparacao de string e evita inventar uma convencao propria.
+astronomico 0, ano N a.C. = astronomico -(N-1). Isso preserva a ordem
+cronologica quando o ano e' comparado como NUMERO (nao como string: "-2998" <
+"-0499" na ordem de texto, o oposto da cronologia — ver correlacao.py) e evita
+inventar uma convencao propria.
 
 GAP CONHECIDO (achado numa ingestao real, nao no teste sintetico): "milenio"
 ("terceiro milenio antes de Cristo") nao e' reconhecido — cai em None, nunca
@@ -61,21 +63,35 @@ MESES: dict[str, int] = {
 
 _MESES_ALT = "|".join(sorted(MESES, key=len, reverse=True))
 
-_RE_AC = re.compile(r"a\.\s*c\.|a\.\s*e\.\s*c\.", re.IGNORECASE)
+# Aceita "a.C.", "a.C" (sem ponto final), "a. C.", "aC", "a.E.C.", "AEC" e por
+# extenso. A versao anterior exigia os dois pontos — "2560 a.C" virava 2560 d.C.
+_RE_AC = re.compile(
+    r"\ba\.?\s*(?:e\.?\s*)?c\b\.?|\bantes\s+de\s+cristo\b|\bantes\s+da\s+era\s+comum\b",
+    re.IGNORECASE,
+)
 _RE_APROXIMADA = re.compile(
     r"por volta de|cerca de|\bca\.\s*\d|aproximadamente", re.IGNORECASE
 )
+# "século XV", "séculos XV", "séc. XV", "sec XV". A versao anterior nao
+# reconhecia a abreviacao "séc." — e "séc. 15" caia no fallback como ano 15.
 _RE_SECULO = re.compile(
-    r"s[ée]cul[oa]?\.?\s+([ivxlcdm]+|\d{1,2})\b", re.IGNORECASE
+    r"\bs[ée]c(?:ul[oa]s?|\.)?\s*([ivxlcdm]+|\d{1,2})\b", re.IGNORECASE
 )
 _RE_DECADA = re.compile(r"d[ée]cada\s+de\s+(\d{4})", re.IGNORECASE)
+# "década de 80" / "anos 80": o seculo nao esta' no texto. Completar com 1900
+# seria inventar dado — devolve None.
+_RE_DECADA_CURTA = re.compile(r"(?:d[ée]cada\s+de|\banos)\s+\d{2}\b", re.IGNORECASE)
 _RE_DATA_COMPLETA = re.compile(
     rf"(\d{{1,2}})\s+de\s+({_MESES_ALT})\s+de\s+(\d{{1,5}})", re.IGNORECASE
 )
 _RE_MES_ANO = re.compile(rf"({_MESES_ALT})\s+de\s+(\d{{1,5}})", re.IGNORECASE)
+# "15 de novembro" sem ano: o 15 e' dia, nao pode virar o ano 15.
+_RE_DIA_MES = re.compile(rf"\b\d{{1,2}}\s+de\s+(?:{_MESES_ALT})\b", re.IGNORECASE)
 # {1,5}: cobre ate' "10000 a.C." (data comum em livros de historia p/
 # revolucao agricola), sem exagerar no alcance.
-_RE_ANO = re.compile(r"\d{1,5}")
+# Com separador de milhar ("1.500 a.C.", "10.000 a.C."): sem isso o regex
+# parava no ponto e "1.500 a.C." virava 1 a.C.
+_RE_ANO = re.compile(r"\b(\d{1,3}(?:\.\d{3})+|\d{1,5})\b")
 
 _ROMANOS = {"i": 1, "v": 5, "x": 10, "l": 50, "c": 100, "d": 500, "m": 1000}
 
@@ -167,6 +183,9 @@ def normalizar(raw: str, contexto: str = "") -> DataNormalizada | None:
         inicio, fim = _intervalo_decada(int(m.group(1)), ac)
         return DataNormalizada(inicio, fim, "aproximada" if aproximada else "decada")
 
+    if _RE_DECADA_CURTA.search(raw):
+        return None
+
     m = _RE_DATA_COMPLETA.search(raw)
     if m:
         dia, nome_mes, ano = int(m.group(1)), m.group(2).lower(), int(m.group(3))
@@ -184,9 +203,9 @@ def normalizar(raw: str, contexto: str = "") -> DataNormalizada | None:
         fim = _iso(ano_astro, mes, _dias_no_mes(mes))
         return DataNormalizada(inicio, fim, "aproximada" if aproximada else "ano")
 
-    m = _RE_ANO.search(raw)
+    m = _RE_ANO.search(_RE_DIA_MES.sub(" ", raw))
     if m:
-        ano_astro = _ano_astronomico(int(m.group(0)), ac)
+        ano_astro = _ano_astronomico(int(m.group(1).replace(".", "")), ac)
         return DataNormalizada(
             _iso(ano_astro, 1, 1),
             _iso(ano_astro, 12, 31),

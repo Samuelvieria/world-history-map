@@ -256,6 +256,9 @@ class TesteGazetteerLocal(unittest.TestCase):
         resultado = gazetteer.resolver_local("Belem")
         self.assertIsNotNone(resultado)
         self.assertEqual(resultado.fonte, "IBGE (municipios)")
+        # Ha' tres Belem no IBGE (PA, PB, AL); a capital do Para' e' a certa.
+        # Antes passava com Belem de Alagoas (lat -9.57), a ultima linha do CSV.
+        self.assertAlmostEqual(resultado.lat, -1.46, delta=0.01)
 
     def test_resolver_geocoding_usa_gazetteer_antes_de_nominatim(self) -> None:
         """geocoding.resolver() tem que devolver o resultado do gazetteer sem
@@ -429,7 +432,7 @@ def _cand(titulo=None, local=None, data_inicio=None, data_fim=None):
 
 
 class TesteCorrelacaoEntreFontes(unittest.TestCase):
-    """CLAUDE.md, secao 'Validacao por consenso': nao guardar 'a verdade',
+    """ARQUITETURA.md, secao 'Validacao por consenso': nao guardar 'a verdade',
     corroborar quando fontes independentes concordam. Nunca testado antes
     porque nunca tinha sido implementado."""
 
@@ -598,6 +601,79 @@ class TesteIntegracaoModelo(unittest.TestCase):
         )
         for c in candidatos:
             self.assertEqual(c.status, "pendente")
+
+
+class TesteCorrecoesDaRevisao(unittest.TestCase):
+    """Regressoes dos bugs achados na revisao de dez/2026."""
+
+    def _campo(self, valor: str) -> CampoExtraido:
+        return CampoExtraido(
+            valor=valor,
+            confianca=0.8,
+            proveniencia=Proveniencia(fonte_id="f1", span_inicio=0, span_fim=1, trecho="x"),
+        )
+
+    def test_marcador_ac_em_varias_grafias(self) -> None:
+        for bruto in ("2560 a.C", "2560 aC", "2560 a. C.", "2560 antes de Cristo", "2560 AEC"):
+            with self.subTest(bruto=bruto):
+                self.assertEqual(normalizar_data(bruto).data_inicio, "-2559-01-01")
+
+    def test_ano_com_separador_de_milhar(self) -> None:
+        self.assertEqual(normalizar_data("1.500 a.C.").data_inicio, "-1499-01-01")
+        self.assertEqual(normalizar_data("10.000 a.C.").data_inicio, "-9999-01-01")
+
+    def test_dia_e_mes_sem_ano_nao_vira_ano(self) -> None:
+        self.assertIsNone(normalizar_data("15 de novembro"))
+
+    def test_decada_sem_seculo_nao_e_inventada(self) -> None:
+        self.assertIsNone(normalizar_data("década de 80"))
+        self.assertIsNone(normalizar_data("anos 80"))
+
+    def test_seculo_abreviado(self) -> None:
+        d = normalizar_data("séc. XV")
+        self.assertEqual((d.data_inicio, d.data_fim, d.incerteza_data), ("1401-01-01", "1500-12-31", "seculo"))
+
+    def test_abreviacao_so_no_inicio_de_palavra(self) -> None:
+        frases = segmentar_frases("Os mouros chegaram à África. Em 711 cruzaram o estreito.")
+        self.assertEqual(len(frases), 2)
+        frases = segmentar_frases("Viveu ca. 1200 na Itália. Depois partiu.")
+        self.assertEqual(len(frases), 2)
+
+    def test_resumo_fala_seculo_e_nao_repete_titulo_como_local(self) -> None:
+        c = EventoCandidato(fonte_id="f1", texto_origem="qualquer")
+        c.titulo = self._campo("Pantheon")
+        c.local_nome_epoca = self._campo("Pantheon")
+        c.data_inicio, c.data_fim, c.incerteza_data = "0101-01-01", "0200-12-31", "seculo"
+        self.assertEqual(gerar_resumo(c), "No século II: Pantheon.")
+        c.data_inicio, c.data_fim = "-0599-01-01", "-0500-12-31"
+        self.assertEqual(gerar_resumo(c), "No século VI a.C.: Pantheon.")
+
+    def test_resumo_colapsa_quebra_de_linha_do_pdf(self) -> None:
+        c = EventoCandidato(fonte_id="f1", texto_origem="qualquer")
+        c.titulo = self._campo("Basílica de São \nPedro")
+        c.data_inicio = "1517-01-01"
+        self.assertEqual(gerar_resumo(c), "Em 1517: Basílica de São Pedro.")
+
+    def test_homonimo_sem_capital_sai_do_gazetteer(self) -> None:
+        """"Bom Jesus" existe em 5 estados e nenhum e' capital: o gazetteer nao
+        escolhe — devolve None e deixa o Nominatim (com limiar) decidir."""
+        self.assertIsNone(gazetteer.resolver_local("Bom Jesus"))
+
+    def test_id_publicado_inclui_pagina(self) -> None:
+        import publicar
+
+        def cand(pagina: int) -> dict:
+            prov = {"fonte_id": "livro", "span_inicio": 148, "span_fim": 160, "trecho": "x", "pagina": pagina}
+            return {"fonte_id": "livro", "titulo": {"valor": "x", "proveniencia": prov}}
+
+        self.assertNotEqual(publicar._id_estavel(cand(12)), publicar._id_estavel(cand(87)))
+        self.assertEqual(publicar._id_legado(cand(12)), "evt_livro_148")
+
+    def test_era_antes_da_tabela_e_pre_historia(self) -> None:
+        import publicar
+
+        self.assertEqual(publicar._era_do_ano(-20000), "pre_historia")
+        self.assertEqual(publicar._era_do_ano(-2559), "idade_bronze")
 
 
 if __name__ == "__main__":

@@ -106,10 +106,35 @@ def _normalizar(nome: str) -> str:
     return sem_acento.strip().lower()
 
 
+def _sem_ambiguos(ocorrencias: dict[str, list[ResultadoGeocoding]]) -> dict[str, ResultadoGeocoding]:
+    """Nome que aparece em mais de um lugar ("Bom Jesus" em 5 estados — o CSV do
+    IBGE nao tem coluna de UF; "Cordoba" na Espanha e na Argentina) fica FORA do
+    indice: escolher um pela ordem das linhas e devolver com confianca alta
+    seria um chute disfarcado. Cai pro Nominatim, que tem o proprio limiar."""
+    return {
+        chave: lista[0]
+        for chave, lista in ocorrencias.items()
+        if len({(r.lat, r.lng) for r in lista}) == 1
+    }
+
+
+# Codigos IBGE das 27 capitais (conferidos contra o proprio CSV). Desempate
+# de homonimo: "Belem" tem 3 linhas (PA, PB, AL) e, antes, ganhava a ULTIMA
+# do arquivo — Belem de Alagoas, com confianca 0.9. Se exatamente um dos
+# homonimos e' capital, e' ele; senao o nome sai do indice.
+_CAPITAIS_IBGE = frozenset({
+    "1100205", "1200401", "1302603", "1400100", "1501402", "1600303", "1721000",
+    "2111300", "2211001", "2304400", "2408102", "2507507", "2611606", "2704302",
+    "2800308", "2927408", "3106200", "3205309", "3304557", "3550308", "4106902",
+    "4205407", "4314902", "5002704", "5103403", "5208707", "5300108",
+})
+
+
 def _carregar_brasil() -> dict[str, ResultadoGeocoding]:
-    indice: dict[str, ResultadoGeocoding] = {}
+    ocorrencias: dict[str, list[ResultadoGeocoding]] = {}
+    capitais: dict[str, ResultadoGeocoding] = {}
     if not _CAMINHO_BRASIL.exists():
-        return indice
+        return {}
     with open(_CAMINHO_BRASIL, encoding="utf-8") as f:
         leitor = csv.DictReader(f, delimiter=";")
         for linha in leitor:
@@ -118,20 +143,26 @@ def _carregar_brasil() -> dict[str, ResultadoGeocoding]:
                 continue
             lat = float(linha["LATITUDE"].replace(",", "."))
             lng = float(linha["LONGITUDE"].replace(",", "."))
-            indice[_normalizar(nome)] = ResultadoGeocoding(
+            resultado = ResultadoGeocoding(
                 lat=lat,
                 lng=lng,
                 nome_atual=f"{nome.title()}, Brasil",
                 fonte="IBGE (municipios)",
                 confianca=_CONFIANCA_BRASIL_IBGE,
             )
+            ocorrencias.setdefault(_normalizar(nome), []).append(resultado)
+            if linha["GEOCODIGO_MUNICIPIO"].strip() in _CAPITAIS_IBGE:
+                capitais[_normalizar(nome)] = resultado
+    indice = _sem_ambiguos(ocorrencias)
+    for chave, capital in capitais.items():
+        indice.setdefault(chave, capital)  # homonimo com capital: fica a capital
     return indice
 
 
 def _carregar_mundo() -> dict[str, ResultadoGeocoding]:
-    indice: dict[str, ResultadoGeocoding] = {}
+    ocorrencias: dict[str, list[ResultadoGeocoding]] = {}
     if not _CAMINHO_MUNDO.exists():
-        return indice
+        return {}
     with open(_CAMINHO_MUNDO, encoding="utf-8") as f:
         leitor = csv.DictReader(f)
         for linha in leitor:
@@ -140,14 +171,14 @@ def _carregar_mundo() -> dict[str, ResultadoGeocoding]:
             if not nome:
                 continue
             confianca = _CONFIANCA_POR_CRITERIO.get(linha["criterio"].strip(), _CONFIANCA_PADRAO_MUNDO)
-            indice[_normalizar(nome)] = ResultadoGeocoding(
+            ocorrencias.setdefault(_normalizar(nome), []).append(ResultadoGeocoding(
                 lat=float(linha["latitude"]),
                 lng=float(linha["longitude"]),
                 nome_atual=f"{nome}, {pais}",
                 fonte="gazetteer mundial (curado)",
                 confianca=confianca,
-            )
-    return indice
+            ))
+    return _sem_ambiguos(ocorrencias)
 
 
 _brasil: dict[str, ResultadoGeocoding] | None = None

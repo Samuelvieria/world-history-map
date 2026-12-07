@@ -487,8 +487,10 @@ sem marcador de aproximação). Mesma lógica do passo 4: regra determinística
 e auditável em vez de biblioteca genérica, quando o problema real é estreito.
 
 Anos a.C. usam numeração astronômica ISO 8601 (ano 1 a.C. = astronômico `0`),
-para preservar ordem cronológica em comparação direta de string sem inventar
-uma convenção própria. O resumo é slot-filling puro sobre campos já
+para preservar a ordem cronológica na comparação do ano como número sem
+inventar uma convenção própria. (Como string, não: ver a seção da correlação
+entre fontes — `"-2998"` < `"-0499"` na ordem de texto.) O app usa a mesma
+numeração (`src/utils/date.ts`). O resumo é slot-filling puro sobre campos já
 extraídos — nunca gera texto livre, nunca copia o trecho-fonte.
 
 **Medido depois da instalação do Python** (venv + `pip install -r

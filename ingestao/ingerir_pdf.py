@@ -4,11 +4,15 @@ Diferenca do `spike_passo1.py`: aquele mede contra um paragrafo sintetico
 escrito a mao, com gabarito. Este roda contra um livro de verdade, sem
 gabarito — o que dá pra medir aqui e' volume e sanidade estrutural
 (completude, proveniencia), nao acuracia. Acuracia exige revisao humana
-(passo 8), que ainda nao existe.
+(passo 8, `revisar.py`).
 
 Uso:
-    ./.venv/Scripts/python.exe ingerir_pdf.py amostras/livro.pdf --paginas 5
-    ./.venv/Scripts/python.exe ingerir_pdf.py amostras/livro.pdf --inicio 10 --saida saida.json
+    ./.venv/bin/python ingerir_pdf.py amostras/livro.pdf --paginas 5
+    ./.venv/bin/python ingerir_pdf.py amostras/livro.pdf --inicio 10 --saida amostras/saida_livro.json
+
+`--saida` nao sobrescreve um arquivo que ja' existe (ele guarda as decisoes de
+`revisar.py`, os grupos de `correlacionar.py` e o cache de geocoding de
+`publicar.py`) — passe `--forcar` para gerar de novo do zero.
 """
 
 from __future__ import annotations
@@ -33,7 +37,18 @@ def main() -> None:
         "--inicio", type=int, default=1, help="pula para a pagina N (pula capa/sumario/creditos)"
     )
     parser.add_argument("--saida", type=Path, default=None, help="salva os candidatos em JSON")
+    parser.add_argument(
+        "--forcar", action="store_true",
+        help="sobrescreve --saida mesmo se ja' existir (perde revisao, correlacao e cache de geocoding)",
+    )
     args = parser.parse_args()
+
+    # Checa ANTES de rodar o modelo: o arquivo de saida acumula o trabalho
+    # humano das etapas seguintes, e regravar por cima apagava tudo em silencio.
+    if args.saida and args.saida.exists() and not args.forcar:
+        print(f"{args.saida} ja' existe e pode conter revisao/correlacao/geocoding. "
+              "Use outro --saida ou --forcar para sobrescrever.")
+        return
 
     print(f"Lendo {args.pdf}...")
     paginas = extrair_paginas(args.pdf)

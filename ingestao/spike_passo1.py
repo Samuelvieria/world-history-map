@@ -75,13 +75,16 @@ def mostrar_candidato(indice: int, cand: EventoCandidato) -> None:
     else:
         print(f"  {'datas_brutas':<18} (nenhuma)")
 
-    # Passo 5 ainda nao existe — mostrar explicitamente que nao ha coordenada.
-    geo = (
-        resolver_geocoding(cand.local_nome_epoca.valor)
-        if cand.local_nome_epoca
-        else None
-    )
-    print(f"  {'lat/lng':<18} {geo if geo else '(stub — passo 5 nao implementado)'}")
+    # Passo 5: gazetteer local e, se nao achar, Nominatim (rede). Sem rede, o
+    # Nominatim levanta RuntimeError — mostrar isso em vez de derrubar o spike
+    # depois de o modelo ja' ter carregado.
+    geo = None
+    if cand.local_nome_epoca:
+        try:
+            geo = resolver_geocoding(cand.local_nome_epoca.valor)
+        except RuntimeError as erro:
+            geo = f"(geocoding indisponivel: {erro})"
+    print(f"  {'lat/lng':<18} {geo if geo else '(nao resolvido — fora do gazetteer e sem resultado no Nominatim)'}")
 
     faltando = cand.campos_faltando()
     print(f"  {'completo?':<18} {cand.esta_completo()}" + (f" faltando={faltando}" if faltando else ""))
